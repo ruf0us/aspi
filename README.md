@@ -1,5 +1,7 @@
 # aspi
 
+日本語ドキュメント: [README.ja.md](README.ja.md)
+
 A tiny, dependency-free coding agent for SliTaz Linux on low-end hardware
 (e.g. Acer Aspire One, Intel Atom CPU, 1GB RAM). It talks to any
 OpenAI-compatible LLM API (OpenAI, OpenRouter, Ollama, LM Studio, ...)
