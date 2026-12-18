@@ -13,9 +13,12 @@ build steps, no Rust or Node.js toolchains.
 python3 aspi.py --init
 vi ~/.config/aspi/config.json   # set api_base, api_key, model
 
-# 2. (On SliTaz) Set up doas for root commands
+# 2. (On SliTaz, as root) Set up doas (preferred) or sudo for root commands
 tazpkg install doas
 echo 'permit persist :wheel' > /etc/doas.conf
+# or, if you prefer sudo:
+# tazpkg install sudo
+# visudo                        # allow your user/group, e.g. %wheel ALL=(ALL) ALL
 
 # 3. Run
 python3 aspi.py
@@ -39,7 +42,7 @@ Done.
 | OpenAI-compatible API | `/chat/completions` via `urllib`; works with OpenAI, OpenRouter, Ollama, LM Studio, etc. Set `api_base` and `api_key` in `~/.config/aspi/config.json`. |
 | Tool calling | `read_file`, `write_file`, `edit_file`, `list_dir`, `run_command`, `web_fetch`, `web_search` (DuckDuckGo, no API key). |
 | Build / Plan mode | `/build` allows edits; `/plan` is read-only (write tools hidden, `run_command` limited to read-only commands). Switch anytime. |
-| Root via doas | `root=true` commands run through `doas`. `doas -n` is tried first; if a password is needed, `doas` itself prompts on the terminal (`/dev/tty`). aspi never sees your password. |
+| Root via doas/sudo | `root=true` commands run through `doas` when installed, otherwise `sudo`. `doas -n` / `sudo -n` is tried first; if a password is needed, `doas`/`sudo` itself prompts on the terminal (`/dev/tty`). aspi never sees your password. |
 | Markdown rendering | Answers are rendered with ANSI colour (headings, lists, tables, code blocks, inline styles). Japanese/Full-width table alignment included. Turn off with `/config markdown false`. |
 | Reasoning display | Reasoning models show `  (thinking...)` or dimmed reasoning text with `/config show_reasoning true`. |
 | Lightweight | Single file, standard library only. `max_tokens` default 4096; streaming, context trimming, and history limits keep memory usage low. |
@@ -57,7 +60,7 @@ Done.
 /config [k v]      Show config, or set one key (saved to ~/.config/aspi/config.json)
 /clear             Forget the conversation
 /undo              Revert the last write_file / edit_file
-/doas              Diagnose doas (path, setuid, id, doas.conf, doas -n true)
+/doas              Diagnose doas/sudo (paths, setuid, id, configs, non-interactive tests)
 /exit              Quit (also /quit or Ctrl-D)
 ```
 
@@ -110,7 +113,7 @@ Environment overrides: `ASPI_API_KEY`, `ASPI_API_BASE`, `ASPI_MODEL`,
 
 - Python 3.8+
 - Standard library only (no external packages)
-- For root commands on SliTaz: `doas` (install via `tazpkg install doas`)
+- For root commands on SliTaz: `doas` (preferred) or `sudo` (install via `tazpkg install doas` or `tazpkg install sudo`)
 - For HTTPS: `ca-certificates` recommended (`tazpkg install ca-certificates`) or set `"tls_verify": false`
 
 ## Modes
@@ -123,18 +126,25 @@ an allowlist (`ls`, `cat`, `grep`, `find`, ...), and `write_file` /
 **Build mode** (`/build`): full editing. The agent can create/modify files and
 run commands. Prefer surgical edits (`edit_file`) over rewriting whole files.
 
-## Root commands and doas
+## Root commands and doas/sudo
 
-aspi never handles your password. When a command needs `root=true`:
+aspi never handles your password. When a command needs `root=true`, aspi uses
+`doas` if it is installed and falls back to `sudo` only when `doas` is not
+found.
 
-1. aspi first tries `doas -n sh -c "<command>"` (cached/no-password case).
-2. If authentication is needed, aspi runs `doas sh -c "<command>"` with the
-   terminal attached, so doas itself prompts: `doas (user@host) password:`.
+1. aspi first tries `doas -n sh -c "<command>"` (or `sudo -n sh -c "<command>"`
+   when only `sudo` is available) — the cached/no-password case.
+2. If authentication is needed, aspi runs `doas sh -c "<command>"` (or `sudo`)
+   with the terminal attached, so the tool itself prompts:
+   `doas (user@host) password:` or `[sudo] password for user:`.
    Type your user password directly at that prompt.
 3. If stdin is not a terminal (piped input), root commands fail with a clear
    message — run aspi interactively instead.
 
-Set up `/etc/doas.conf` once:
+Run `/doas` inside aspi to diagnose both tools (paths, setuid bit, `id`,
+configs, and non-interactive `doas -n true` / `sudo -n true`).
+
+### doas setup (when doas is installed)
 
 ```sh
 tazpkg install doas
@@ -142,6 +152,17 @@ echo 'permit persist :wheel' > /etc/doas.conf
 ```
 
 Use `:users` instead of `:wheel` if your account is not in the wheel group.
+
+### sudo setup (when doas is not installed)
+
+```sh
+tazpkg install sudo
+visudo        # as root; add e.g.: %wheel ALL=(ALL) ALL
+```
+
+Replace `%wheel` with your user's group, or add a per-user line such as
+`user ALL=(ALL) ALL`. Check that sudo is setuid root: `ls -l /usr/bin/sudo`
+should show `rws` in the owner permissions.
 
 ## Safety notes
 

@@ -25,17 +25,23 @@ SliTaz notes
 ------------
 * Nothing outside the Python standard library is used, so a plain
   "python3 aspi.py" is enough even on 1GB of RAM.
-* Root commands go through doas.  One time setup:
+* Root commands go through doas when it is installed, otherwise sudo.
+  One time setup (either one):
 
       tazpkg install doas
       echo 'permit persist :wheel' > /etc/doas.conf
 
+  or:
+
+      tazpkg install sudo
+      visudo        # allow your user/group, e.g. %wheel ALL=(ALL) ALL
+
   (use :users instead of :wheel if your account is not in wheel).
-  The agent first tries "doas -n".  When a password is needed, doas is
-  run with the terminal attached so doas itself asks for the user's
-  password (the password is never handled by aspi).  Because doas reads
-  the password from /dev/tty, the child keeps the controlling terminal;
-  aspi must therefore be started interactively for root commands.
+  The agent first tries "doas -n" (or "sudo -n").  When a password is
+  needed, doas/sudo is run with the terminal attached so it asks for the
+  user's password itself (the password is never handled by aspi).  Because
+  it reads the password from /dev/tty, the child keeps the controlling
+  terminal; aspi must therefore be started interactively for root commands.
 * If HTTPS fails with a certificate error:
 
       tazpkg install ca-certificates
@@ -481,6 +487,15 @@ def _tty_available():
         return False
     os.close(fd)
     return True
+
+
+def find_priv_tool():
+    """Return (name, path) of the privilege tool: doas first, then sudo."""
+    for name in ("doas", "sudo"):
+        path = shutil.which(name)
+        if path:
+            return name, path
+    return None, None
 
 
 def is_local_endpoint(base):
@@ -1050,35 +1065,73 @@ PERM_RE = re.compile(
     r"(?i)(permission denied|operation not permitted|must be root|must be run as root|"
     r"are you root|only root|read-only file system|not permitted|access denied)"
 )
-DOAS_AUTH_RE = re.compile(r"(?i)(authentication required|password required|a password is required)")
+DOAS_AUTH_RE = re.compile(
+    r"(?i)(authentication required|password required|a password is required|"
+    r"a terminal is required|no password was provided|no tty present)"
+)
 
 
-def explain_doas(rc, text):
-    """Add an actionable hint when doas (not the command) failed."""
+def explain_priv(rc, text, tool=None):
+    """Add an actionable hint when doas/sudo (not the command) failed."""
     if rc == 0:
         return text
     out = text.rstrip()
-    if re.search(r"(?i)(operation not permitted|not permitted)", out):
+    if tool is None:
+        tool = "sudo" if re.search(r"(?i)\bsudo\b", out) else "doas"
+    if re.search(r"(?i)(incorrect password|authentication failed|sorry, try again)", out):
+        out += "\n\n[hint] %s rejected the password (wrong password, or a typo)." % tool
+    elif re.search(r"(?i)(not in the sudoers file|not allowed to execute|no valid sudoers|"
+                   r"sudo: .*sudoers)", out):
         out += (
-            "\n\n[hint] doas or the command was refused (not permitted). If doas refused it,\n"
-            "[hint] /etc/doas.conf does not allow this user or command. Check:\n"
-            "[hint]   cat /etc/doas.conf        (e.g. 'permit persist :wheel')\n"
+            "\n\n[hint] sudo does not permit this user or command. Configure /etc/sudoers\n"
+            "[hint] as root (use visudo), for example:\n"
+            "[hint]   %wheel ALL=(ALL) ALL\n"
+            "[hint]   (or add a line for your user: <user> ALL=(ALL) ALL)\n"
             "[hint]   id                       (the user must be in that group)\n"
             "[hint] The password itself was not the problem."
         )
-    elif re.search(r"(?i)authentication failed", out):
-        out += "\n\n[hint] doas rejected the password (wrong password, or a typo)."
-    elif re.search(r"(?i)(a tty is required|readpassphrase|not a tty)", out):
+    elif re.search(r"(?i)(operation not permitted|not permitted)", out):
+        if tool == "sudo":
+            out += (
+                "\n\n[hint] sudo or the command was refused (not permitted). If sudo refused it,\n"
+                "[hint] /etc/sudoers does not allow this user or command. Configure it as root\n"
+                "[hint] with visudo, for example: %wheel ALL=(ALL) ALL\n"
+                "[hint]   id                       (the user must be in that group)\n"
+                "[hint] The password itself was not the problem."
+            )
+        else:
+            out += (
+                "\n\n[hint] doas or the command was refused (not permitted). If doas refused it,\n"
+                "[hint] /etc/doas.conf does not allow this user or command. Check:\n"
+                "[hint]   cat /etc/doas.conf        (e.g. 'permit persist :wheel')\n"
+                "[hint]   id                       (the user must be in that group)\n"
+                "[hint] The password itself was not the problem."
+            )
+    elif re.search(r"(?i)(a tty is required|a terminal is required|readpassphrase|"
+                   r"not a tty|no tty present|must have a tty)", out):
         out += (
-            "\n\n[hint] doas needs a terminal to ask for the password, but it had none.\n"
-            "[hint] Run aspi interactively (python3 aspi.py) from a terminal."
+            "\n\n[hint] %s needs a terminal to ask for the password, but it had none.\n"
+            "[hint] Run aspi interactively (python3 aspi.py) from a terminal." % tool
         )
-    elif re.search(r"(?i)(not installed setuid|doas is not enabled)", out):
-        out += (
-            "\n\n[hint] doas is not working as setuid root. Reinstall it:\n"
-            "[hint]   tazpkg install doas   (or: chmod u+s /usr/bin/doas)"
-        )
+    elif re.search(r"(?i)(must be owned by uid 0|setuid bit is set|not installed setuid|"
+                   r"doas is not enabled|effective uid is not 0|with the 'nosuid' option)", out):
+        if tool == "sudo":
+            out += (
+                "\n\n[hint] sudo is not working as setuid root. Check and reinstall it:\n"
+                "[hint]   ls -l /usr/bin/sudo    (expect rws...)\n"
+                "[hint]   tazpkg install sudo   (or: chmod u+s /usr/bin/sudo)"
+            )
+        else:
+            out += (
+                "\n\n[hint] doas is not working as setuid root. Reinstall it:\n"
+                "[hint]   tazpkg install doas   (or: chmod u+s /usr/bin/doas)"
+            )
     return out
+
+
+def explain_doas(rc, text):
+    """Backward-compatible wrapper for explain_priv()."""
+    return explain_priv(rc, text)
 
 PLAN_SAFE_CMDS = set("""
 ls cat head tail grep egrep fgrep find wc file stat du df uname whoami id pwd date
@@ -1126,12 +1179,13 @@ class Agent(object):
             "- Inspect before you change: read files with read_file, list folders with list_dir.",
             "- Paths are relative to the working directory unless absolute. Prefer small, surgical edits.",
             "- run_command runs through /bin/sh. Set root=true only when the command really needs root",
-            "  (installing packages, writing under /etc, starting services). It runs via doas and doas",
-            "  asks the user for a password when needed. Never write doas or sudo inside command when",
-            "  root=true (aspi adds doas itself), and never guess or fabricate a password.",
-            "- If a root command fails with a doas message such as 'Operation not permitted', doas.conf",
-            "  does not permit it: report that cause instead of saying there is no admin right, and do",
-            "  not retry the same command.",
+            "  (installing packages, writing under /etc, starting services). It runs via doas when",
+            "  installed, otherwise sudo; doas/sudo asks the user for a password when needed.",
+            "  Never write doas or sudo inside command when root=true (aspi adds it itself), and",
+            "  never guess or fabricate a password.",
+            "- If a root command fails with a doas/sudo message such as 'Operation not permitted'",
+            "  or 'not in the sudoers file', that tool's config does not permit it: report that",
+            "  cause instead of saying there is no admin right, and do not retry the same command.",
             "- Keep output small: read ranges of big files, use grep/head/tail instead of dumping them.",
             "- Never invent file contents or command output. If you do not know, look.",
             "- After using tools, summarise briefly what changed.",
@@ -1365,11 +1419,11 @@ class Agent(object):
     @tool(
         "run_command",
         "Run a shell command (/bin/sh -c). Returns exit code and combined output. "
-        "Use root=true for commands that need root: they run through doas and the user "
-        "is asked for a password if needed.",
+        "Use root=true for commands that need root: they run through doas if "
+        "available (otherwise sudo) and the user is asked for a password if needed.",
         _schema({
             "command": {"type": "string", "description": "shell command line"},
-            "root": {"type": "boolean", "description": "run through doas (default false)"},
+            "root": {"type": "boolean", "description": "run through doas/sudo (default false)"},
             "timeout": {"type": "integer", "description": "seconds, default 120"},
         }, ["command"]),
         plan_safe=True,
@@ -1388,7 +1442,12 @@ class Agent(object):
             root = False
         rc, output = self._exec(cmd, root, timeout)
         body = clip(output.strip(), self.cfg.get("tool_output_limit"))
-        header = "$ %s%s\n" % ("doas " if root else "", cmd)
+        prefix = ""
+        if root:
+            tool, _ = find_priv_tool()
+            if tool:
+                prefix = tool + " "
+        header = "$ %s%s\n" % (prefix, cmd)
         return header + "(exit %d)\n%s" % (rc, body or "(no output)")
 
     def _plan_guard(self, cmd):
@@ -1415,57 +1474,70 @@ class Agent(object):
         rc, text = self._spawn(cmd, timeout, shell=True)
         if (self.cfg.get("auto_doas") and os.name == "posix" and rc != 0
                 and PERM_RE.search(text)):
+            tool, _ = find_priv_tool()
+            label = tool or "doas/sudo"
             rc2, text2 = self._exec_root(cmd, timeout)
             if rc2 == 0 or not PERM_RE.search(text2):
-                return rc2, "[retried with doas]\n" + text2
-            # doas did not get it done either: show both sides so the real
-            # cause (doas.conf rule, password, tty) reaches the model.
-            return rc, ("[without root, exit %d]\n%s\n[retried with doas, exit %d]\n%s"
-                        % (rc, text, rc2, text2))
+                return rc2, "[retried with %s]\n%s" % (label, text2)
+            # doas/sudo did not get it done either: show both sides so the real
+            # cause (doas.conf/sudoers rule, password, tty) reaches the model.
+            return rc, ("[without root, exit %d]\n%s\n[retried with %s, exit %d]\n%s"
+                        % (rc, text, label, rc2, text2))
         return rc, text
 
     def _exec_root(self, cmd, timeout):
         if os.name != "posix":
-            return 127, ("ERROR: root execution uses doas and needs a POSIX system.\n"
+            return 127, ("ERROR: root execution needs doas or sudo and a POSIX system.\n"
                          "(you are running on %s)" % platform.system())
-        doas = shutil.which("doas")
-        if not doas:
+        tool, path = find_priv_tool()
+        if not tool:
             return 127, (
-                "ERROR: doas not found.\n"
-                "  tazpkg install doas\n"
-                "  echo 'permit persist :wheel' > /etc/doas.conf\n"
-                "(use :users if your account is not in the wheel group)"
+                "ERROR: neither doas nor sudo was found.\n"
+                "  SliTaz setup (either one):\n"
+                "    tazpkg install doas   # then: echo 'permit persist :wheel' > /etc/doas.conf\n"
+                "    tazpkg install sudo   # then configure /etc/sudoers with visudo\n"
+                "(use :users instead of :wheel if your account is not in the wheel group)"
             )
-        rc, text = self._spawn([doas, "-n", "sh", "-c", cmd], timeout)
+        rc, text = self._spawn([path, "-n", "sh", "-c", cmd], timeout)
         if rc == 0 or not DOAS_AUTH_RE.search(text):
-            return rc, explain_doas(rc, text)
-        # A password is needed.  doas has no option to read it from stdin;
-        # it opens /dev/tty itself, so the child must keep the controlling
-        # terminal and stay in the foreground process group (no setsid).
-        # This also means aspi never sees or stores the password.
+            return rc, explain_priv(rc, text, tool)
+        # A password is needed.  Neither doas nor sudo reads it from our
+        # stdin pipe; they open /dev/tty themselves, so the child must keep
+        # the controlling terminal and stay in the foreground process group
+        # (no setsid).  This also means aspi never sees or stores the password.
         if not _tty_available():
             return 126, (
-                "ERROR: doas needs a password, but aspi has no terminal on stdin.\n"
-                "Run aspi interactively (python3 aspi.py) from a terminal so doas can ask you.\n"
-                "(doas reads the password from /dev/tty and requires a terminal.)"
+                "ERROR: %s needs a password, but aspi has no terminal on stdin.\n"
+                "Run aspi interactively (python3 aspi.py) from a terminal so %s can ask you.\n"
+                "(%s reads the password from /dev/tty and requires a terminal.)"
+                % (tool, tool, tool)
             )
-        rc, text = self._spawn([doas, "sh", "-c", cmd], timeout,
+        rc, text = self._spawn([path, "sh", "-c", cmd], timeout,
                                inherit_stdin=True, new_session=False)
-        return rc, explain_doas(rc, text)
+        return rc, explain_priv(rc, text, tool)
 
     def doas_check(self):
-        """Diagnostics for the /doas command."""
+        """Diagnostics for the /doas command (doas and sudo)."""
+        if os.name != "posix":
+            return "doas/sudo diagnostics need a POSIX system (this is %s)." % platform.system()
         script = (
-            "echo \"doas: $(command -v doas || echo 'NOT FOUND')\"\n"
-            "if command -v doas >/dev/null 2>&1; then ls -l \"$(command -v doas)\"; fi\n"
+            "echo '--- privilege tools'\n"
+            "for t in doas sudo; do\n"
+            "  p=$(command -v \"$t\" 2>/dev/null || true)\n"
+            "  if [ -n \"$p\" ]; then echo \"$t: $p\"; ls -l \"$p\"; else echo \"$t: NOT FOUND\"; fi\n"
+            "done\n"
             "echo \"user: $(id)\"\n"
+            "echo '--- doas -n true'\n"
+            "if command -v doas >/dev/null 2>&1; then doas -n true 2>&1; echo \"exit=$?\"; else echo 'not installed'; fi\n"
             "echo '--- /etc/doas.conf'\n"
             "cat /etc/doas.conf 2>&1\n"
-            "echo '--- doas -n true'\n"
-            "doas -n true 2>&1; echo \"exit=$?\"\n"
+            "echo '--- sudo -n true'\n"
+            "if command -v sudo >/dev/null 2>&1; then sudo -n true 2>&1; echo \"exit=$?\"; else echo 'not installed'; fi\n"
+            "echo '--- sudo -n -l'\n"
+            "if command -v sudo >/dev/null 2>&1; then sudo -n -l 2>&1; echo \"exit=$?\"; else echo 'not installed'; fi\n"
+            "echo '--- /etc/sudoers'\n"
+            "ls -l /etc/sudoers 2>&1\n"
         )
-        if os.name != "posix":
-            return "doas diagnostics need a POSIX system (this is %s)." % platform.system()
         rc, text = self._spawn(script, 15, shell=True, new_session=False)
         return text.rstrip()
 
@@ -1476,7 +1548,7 @@ class Agent(object):
         new_session=True detaches the child from the controlling terminal
         (setsid on POSIX) so a timeout can kill the whole process group.
         Pass new_session=False when the child has to talk to /dev/tty,
-        such as the interactive doas password prompt.
+        such as the interactive doas/sudo password prompt.
         """
         kwargs = {}
         if new_session and os.name == "posix":
@@ -1810,7 +1882,7 @@ commands
   /config [k v]      show the config, or set one key (saved to disk)
   /clear             forget the conversation
   /undo              revert the last write_file / edit_file
-  /doas              diagnose doas (path, setuid, id, doas.conf, doas -n true)
+  /doas              diagnose doas/sudo (paths, setuid, id, configs, non-interactive tests)
   /exit              quit (also /quit or Ctrl-D)
 
 tips

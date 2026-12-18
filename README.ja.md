@@ -9,9 +9,12 @@
 python3 aspi.py --init
 vi ~/.config/aspi/config.json   # api_base, api_key, model を設定
 
-# 2. SliTaz 上で root コマンド用に doas を準備
+# 2. SliTaz 上で root コマンド用に doas（優先）または sudo を準備（root 権限で実行）
 tazpkg install doas
 echo 'permit persist :wheel' > /etc/doas.conf
+# または sudo を使う場合:
+# tazpkg install sudo
+# visudo                          # ユーザー/グループを許可 例: %wheel ALL=(ALL) ALL
 
 # 3. 起動
 python3 aspi.py
@@ -35,7 +38,7 @@ Done.
 | OpenAI 準拠 API | `urllib` で `/chat/completions` を直接呼び出し。OpenAI、OpenRouter、Ollama、LM Studio 等で動作。`api_base` と `api_key` を `~/.config/aspi/config.json` に設定。 |
 | ツール呼び出し | `read_file`, `write_file`, `edit_file`, `list_dir`, `run_command`, `web_fetch`, `web_search`（DuckDuckGo、API キー不要） |
 | Build / Plan モード切替 | `/build` で編集可能、`/plan` で読取専用。書き込み系ツールは Plan モードで非表示、`run_command` は読取専用コマンドのみ許可。 |
-| Root 権限は doas で実行 | `root=true` のコマンドは `doas` 経由。まず `doas -n` を試し、パスワードが必要なら `doas` 自身が端末上で入力を求める（`/dev/tty`）。aspi はパスワードを見ない。 |
+| Root 権限は doas/sudo で実行 | `root=true` のコマンドは、`doas` があれば `doas`、なければ `sudo` 経由。まず `doas -n` / `sudo -n` を試し、パスワードが必要なら `doas`/`sudo` 自身が端末上で入力を求める（`/dev/tty`）。aspi はパスワードを見ない。 |
 | Markdown カラー表示 | 回答を見出し・リスト・表・コードブロック・インライン装飾などで色付け。日本語（全角）を考慮した表の自動整列。`/config markdown false` で無効化。 |
 | 推論表示 | 推論モデルは `  (thinking...)` またはディム表示。`/config show_reasoning true` で推論本文も表示。 |
 | 軽量設計 | 単一ファイル・標準ライブラリのみ。`max_tokens` 既定 4096、ストリーミング、コンテキストトリム、履歴制限でメモリ使用を抑制。 |
@@ -53,7 +56,7 @@ Done.
 /config [k v]      設定を表示、またはキーを設定（~/.config/aspi/config.json に保存）
 /clear             会話を忘れる
 /undo              最後の write_file / edit_file を元に戻す
-/doas              doas の診断（パス、setuid、id、doas.conf、doas -n true）
+/doas              doas/sudo の診断（パス、setuid、id、設定ファイル、非対話テスト）
 /exit              終了（/quit も可、Ctrl-D も可）
 ```
 
@@ -104,7 +107,7 @@ Done.
 
 - Python 3.8+
 - 標準ライブラリのみ（外部パッケージ不要）
-- SliTaz で root コマンドを使う場合：`doas`（`tazpkg install doas` でインストール）
+- SliTaz で root コマンドを使う場合：`doas`（優先）または `sudo`（`tazpkg install doas` または `tazpkg install sudo`）
 - HTTPS 接続には `ca-certificates` を推奨（`tazpkg install ca-certificates`）または `"tls_verify": false`
 
 ## モード
@@ -113,15 +116,17 @@ Done.
 
 **Build モード** (`/build`)：フル編集モード。ファイルの作成・変更、コマンド実行が可能です。ファイル全体を書き換えるより、`edit_file` で外科的に編集することを推奨します。
 
-## root コマンドと doas
+## root コマンドと doas/sudo
 
-aspi はパスワードを一切扱いません。`root=true` が必要なコマンドの場合：
+aspi はパスワードを一切扱いません。`root=true` が必要なコマンドでは、`doas` がインストールされていれば `doas` を使い、`doas` が見つからない場合のみ `sudo` にフォールバックします。
 
-1. まず `doas -n sh -c "<command>"` を試します（キャッシュ済み／パスワード不要の場合）。
-2. 認証が必要な場合は、端末にアタッチされた状態で `doas sh -c "<command>"` を実行し、doas 自身が `doas (user@host) password:` とプロンプトを表示します。そこにユーザーパスワードを直接入力してください。
+1. まず `doas -n sh -c "<command>"` を試します（`sudo` しかない場合は `sudo -n sh -c "<command>"`）。これはキャッシュ済み／パスワード不要の場合に成功します。
+2. 認証が必要な場合は、端末にアタッチした状態で `doas sh -c "<command>"`（または `sudo`）を実行し、ツール自身が `doas (user@host) password:` や `[sudo] password for user:` とプロンプトを表示します。そこにユーザーパスワードを直接入力してください。
 3. 標準入力が端末でない場合（パイプ入力など）は root コマンドは失敗します。対話端末で `python3 aspi.py` を起動してください。
 
-`/etc/doas.conf` は一度だけ設定します：
+aspi 内で `/doas` を実行すると、両方のツールを診断できます（パス、setuid ビット、`id`、設定ファイル、非対話の `doas -n true` / `sudo -n true`）。
+
+### doas の設定（doas をインストールした場合）
 
 ```sh
 tazpkg install doas
@@ -129,6 +134,15 @@ echo 'permit persist :wheel' > /etc/doas.conf
 ```
 
 自分のアカウントが wheel グループに入っていない場合は `:wheel` を `:users` に変更してください。
+
+### sudo の設定（doas をインストールしていない場合）
+
+```sh
+tazpkg install sudo
+visudo        # root で実行。例: %wheel ALL=(ALL) ALL
+```
+
+`%wheel` はユーザーのグループに置き換えるか、`user ALL=(ALL) ALL` のようなユーザー個別行を追加してください。sudo が setuid root になっているか確認します：`ls -l /usr/bin/sudo` のオーナー権限に `rws` が表示されるはずです。
 
 ## 注意点
 
