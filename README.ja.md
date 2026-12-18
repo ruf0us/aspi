@@ -41,6 +41,7 @@ Done.
 | Root 権限は doas/sudo で実行 | `root=true` のコマンドは、`doas` があれば `doas`、なければ `sudo` 経由。まず `doas -n` / `sudo -n` を試し、パスワードが必要なら `doas`/`sudo` 自身が端末上で入力を求める（`/dev/tty`）。aspi はパスワードを見ない。 |
 | Markdown カラー表示 | 回答を見出し・リスト・表・コードブロック・インライン装飾などで色付け。日本語（全角）を考慮した表の自動整列。`/config markdown false` で無効化。 |
 | 推論表示 | 推論モデルは `  (thinking...)` またはディム表示。`/config show_reasoning true` で推論本文も表示。 |
+| 思考レベル | プロバイダー固有の推論設定を `reasoning_effort`（OpenAI）、`reasoning`（OpenRouter）、`extra_body`（その他）で指定。 |
 | 軽量設計 | 単一ファイル・標準ライブラリのみ。`max_tokens` 既定 4096、ストリーミング、コンテキストトリム、履歴制限でメモリ使用を抑制。 |
 
 ## スラッシュコマンド
@@ -73,6 +74,9 @@ Done.
   "model": "gpt-4o-mini",
   "temperature": 0.2,
   "max_tokens": 4096,
+  "reasoning_effort": "",
+  "reasoning": {},
+  "extra_body": {},
   "stream": true,
   "stream_idle_timeout": 120,
   "show_reasoning": false,
@@ -102,6 +106,26 @@ Done.
   "model": "openai/gpt-4o-mini"
 }
 ```
+
+### 思考レベル（reasoning）
+
+指定方法はプロバイダーによって異なります。
+
+- **OpenAI（GPT-5 / o 系）**：`"reasoning_effort": "low"`（`minimal`, `medium`, `high` など）
+- **OpenRouter**：`"reasoning": {"effort": "high"}`（または `{"max_tokens": 1024}`）
+- **Ollama など**：`"extra_body": {"think": true}` など、プロバイダー固有の JSON
+
+`reasoning` が設定されている場合は `reasoning_effort` より優先されます。`extra_body` はリクエストボディにマージされるため、プロバイダー固有フィールドの追加・上書きができます。`show_reasoning` は表示だけを制御し、モデルの思考量は変わりません。
+
+実行中に変更できます：
+
+```
+/config reasoning_effort high
+/config reasoning {"effort":"high"}
+/config extra_body {"think": true}
+```
+
+値を無効にする場合は、設定ファイルで空文字列／空オブジェクト（`""` / `{}`）にしてください。
 
 ## 要件
 

@@ -87,6 +87,9 @@ DEFAULT_CONFIG = {
     "model": "gpt-4o-mini",
     "temperature": 0.2,
     "max_tokens": 4096,
+    "reasoning_effort": "",
+    "reasoning": {},
+    "extra_body": {},
     "show_reasoning": False,
     "markdown": True,
     "stream": True,
@@ -436,6 +439,8 @@ def load_config(path=None):
     path = path or CONFIG_PATH
     cfg = dict(DEFAULT_CONFIG)
     cfg["extra_headers"] = {}
+    cfg["reasoning"] = {}
+    cfg["extra_body"] = {}
     if os.path.exists(path):
         try:
             with open(path, "r", encoding="utf-8") as fh:
@@ -754,6 +759,19 @@ def chat_completion(cfg, messages, tools, on_text=None, on_reasoning=None):
         "temperature": cfg.get("temperature", 0.2),
         "max_tokens": int(cfg.get("max_tokens") or 4096),
     }
+    # Provider-specific thinking controls.  reasoning (OpenRouter style)
+    # takes precedence over reasoning_effort (OpenAI style).
+    reasoning = cfg.get("reasoning")
+    if isinstance(reasoning, dict) and reasoning:
+        body["reasoning"] = reasoning
+    else:
+        effort = str(cfg.get("reasoning_effort") or "").strip()
+        if effort:
+            body["reasoning_effort"] = effort
+    extra = cfg.get("extra_body")
+    if isinstance(extra, dict):
+        for key, value in extra.items():
+            body[str(key)] = value
     if tools:
         body["tools"] = tools
         body["tool_choice"] = "auto"
@@ -2096,6 +2114,9 @@ def write_sample_config(path):
         "model": "gpt-4o-mini",
         "temperature": 0.2,
         "max_tokens": 4096,
+        "reasoning_effort": "",
+        "reasoning": {},
+        "extra_body": {},
         "show_reasoning": False,
         "markdown": True,
         "stream": True,

@@ -47,6 +47,7 @@ Done.
 | Root via doas/sudo | `root=true` commands run through `doas` when installed, otherwise `sudo`. `doas -n` / `sudo -n` is tried first; if a password is needed, `doas`/`sudo` itself prompts on the terminal (`/dev/tty`). aspi never sees your password. |
 | Markdown rendering | Answers are rendered with ANSI colour (headings, lists, tables, code blocks, inline styles). Japanese/Full-width table alignment included. Turn off with `/config markdown false`. |
 | Reasoning display | Reasoning models show `  (thinking...)` or dimmed reasoning text with `/config show_reasoning true`. |
+| Thinking level | Set provider-specific reasoning controls with `reasoning_effort` (OpenAI), `reasoning` (OpenRouter), or `extra_body` (other endpoints). |
 | Lightweight | Single file, standard library only. `max_tokens` default 4096; streaming, context trimming, and history limits keep memory usage low. |
 
 ## Slash commands
@@ -80,6 +81,9 @@ Config file: `~/.config/aspi/config.json` (created by `--init`)
   "model": "gpt-4o-mini",
   "temperature": 0.2,
   "max_tokens": 4096,
+  "reasoning_effort": "",
+  "reasoning": {},
+  "extra_body": {},
   "stream": true,
   "stream_idle_timeout": 120,
   "show_reasoning": false,
@@ -110,6 +114,30 @@ Environment overrides: `ASPI_API_KEY`, `ASPI_API_BASE`, `ASPI_MODEL`,
   "model": "openai/gpt-4o-mini"
 }
 ```
+
+### Thinking level (reasoning)
+
+The key depends on the provider:
+
+- **OpenAI (GPT-5 / o-series)**: `"reasoning_effort": "low"` (also `minimal`, `medium`, `high`, ...)
+- **OpenRouter**: `"reasoning": {"effort": "high"}` (or `{"max_tokens": 1024}`)
+- **Ollama / other endpoints**: `"extra_body": {"think": true}` or another provider-specific JSON object
+
+`reasoning` takes precedence over `reasoning_effort`. `extra_body` is merged
+into the request body, so it can add or override provider-specific fields.
+`show_reasoning` only controls display; it does not change how much the model
+thinks.
+
+You can change these at runtime:
+
+```
+/config reasoning_effort high
+/config reasoning {"effort":"high"}
+/config extra_body {"think": true}
+```
+
+To omit a value, set it to an empty string or object (`""` / `{}`) in the
+config file.
 
 ## Requirements
 
