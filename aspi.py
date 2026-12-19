@@ -73,6 +73,15 @@ try:
 except Exception:                                    # pragma: no cover
     HAVE_READLINE = False
 
+# GNU readline uses \001/\002 to mark non-printing prompt characters.
+# libedit (used by some Python builds) does not reliably support them.
+_RL_GNU = False
+if HAVE_READLINE:
+    _RL_GNU = (
+        "GNU readline" in (getattr(readline, "__doc__", "") or "")
+        or hasattr(readline, "_READLINE_VERSION")
+    )
+
 VERSION = "0.1.0"
 APP = "aspi"
 
@@ -1935,6 +1944,14 @@ def save_history():
         pass
 
 
+def _readline_prompt(text):
+    """Make ANSI colour codes invisible to readline's width calculation."""
+    if _RL_GNU:
+        return _ANSI_RE.sub(lambda m: "\001" + m.group(0) + "\002", text)
+    # Without GNU-style markers, coloured prompts can confuse line editing.
+    return _ANSI_RE.sub("", text)
+
+
 def read_input(prompt):
     if not HAVE_READLINE and sys.stdout.isatty():
         sys.stdout.write(prompt)
@@ -1943,6 +1960,8 @@ def read_input(prompt):
         if not line:
             raise EOFError()
         return line.rstrip("\n")
+    if HAVE_READLINE:
+        prompt = _readline_prompt(prompt)
     return input(prompt)
 
 
