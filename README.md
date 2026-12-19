@@ -8,11 +8,23 @@ OpenAI-compatible LLM API (OpenAI, OpenRouter, Ollama, LM Studio, ...)
 using **only the Python 3.8+ standard library** — no `pip install`, no
 build steps, no Rust or Node.js toolchains.
 
+![Exampe in Windows](screenshots/tools.png)
+
 ## Quick start
+
+### Linux
 
 ```sh
 python3 aspi.py --init
 vi ~/.config/aspi/config.json   # set api_base, api_key, model
+python3 aspi.py
+```
+
+### Windows
+
+```sh
+python3 aspi.py --init
+# Edit <HOME>\.config\aspi\config.json with a text editor and set api_base, api_key, model
 python3 aspi.py
 ```
 

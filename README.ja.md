@@ -2,11 +2,22 @@
 
 低スペック環境（例：Acer Aspire One, Intel Atom CPU, 1GB RAM）で動作する、超軽量なコーディングエージェントです。OpenAI 準拠の外部 LLM API（OpenAI, OpenRouter, Ollama, LM Studio など）に接続でき、**Python 3.8 標準ライブラリのみ**で動作します。`pip install` もビルドも不要、Rust や Node.js ツールチェーンも不要です。
 
+![Windowsでの使用例](screenshots/tools.ja.png)
+
 ## クイックスタート
+
+### Linux
 
 ```sh
 python3 aspi.py --init
 vi ~/.config/aspi/config.json   # api_base, api_key, model を設定
+python3 aspi.py
+```
+
+### Windows
+```sh
+python3 aspi.py --init
+#テキストエディタで <HOME>\.config\aspi\config.jsonを編集して api_base, api_key, model を設定
 python3 aspi.py
 ```
 
