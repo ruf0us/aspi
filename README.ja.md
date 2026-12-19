@@ -6,7 +6,7 @@
 
 ## クイックスタート
 
-### Linux
+### Linux または Mac
 
 ```sh
 python3 aspi.py --init
@@ -132,8 +132,8 @@ build> main.py を読んで、ファイルの先頭にTodoコメントをつけ�
 
 - Python 3.8+
 - 標準ライブラリのみ（外部パッケージ不要）
-- SliTaz で root コマンドを使う場合：`doas`（優先）または `sudo`（`tazpkg install doas` または `tazpkg install sudo`）
-- HTTPS 接続には `ca-certificates` を推奨（`tazpkg install ca-certificates`）または `"tls_verify": false`
+- root コマンドを使う場合：`doas` または `sudo`
+- HTTPS 接続には `ca-certificates` を推奨。または `"tls_verify": false`
 
 ## モード
 

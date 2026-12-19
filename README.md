@@ -2,7 +2,7 @@
 
 日本語ドキュメント: [README.ja.md](README.ja.md)
 
-A tiny, dependency-free coding agent for SliTaz Linux on low-end hardware
+A tiny, dependency-free coding agent for low-end hardware
 (e.g. Acer Aspire One, Intel Atom CPU, 1GB RAM). It talks to any
 OpenAI-compatible LLM API (OpenAI, OpenRouter, Ollama, LM Studio, ...)
 using **only the Python 3.8+ standard library** — no `pip install`, no
@@ -12,7 +12,7 @@ build steps, no Rust or Node.js toolchains.
 
 ## Quick start
 
-### Linux
+### Linux or Mac
 
 ```sh
 python3 aspi.py --init
@@ -145,8 +145,8 @@ config file.
 
 - Python 3.8+
 - Standard library only (no external packages)
-- For root commands on SliTaz: `doas` (preferred) or `sudo` (install via `tazpkg install doas` or `tazpkg install sudo`)
-- For HTTPS: `ca-certificates` recommended (`tazpkg install ca-certificates`) or set `"tls_verify": false`
+- For root commands: `doas` or `sudo`
+- For HTTPS: `ca-certificates` recommended or set `"tls_verify": false`
 
 ## Modes
 
