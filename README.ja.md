@@ -151,24 +151,6 @@ aspi はパスワードを一切扱いません。`root=true` が必要なコマ
 
 aspi 内で `/doas` を実行すると、両方のツールを診断できます（パス、setuid ビット、`id`、設定ファイル、非対話の `doas -n true` / `sudo -n true`）。
 
-### doas の設定（doas をインストールした場合）
-
-```sh
-tazpkg install doas
-echo 'permit persist :wheel' > /etc/doas.conf
-```
-
-自分のアカウントが wheel グループに入っていない場合は `:wheel` を `:users` に変更してください。
-
-### sudo の設定（doas をインストールしていない場合）
-
-```sh
-tazpkg install sudo
-visudo        # root で実行。例: %wheel ALL=(ALL) ALL
-```
-
-`%wheel` はユーザーのグループに置き換えるか、`user ALL=(ALL) ALL` のようなユーザー個別行を追加してください。sudo が setuid root になっているか確認します：`ls -l /usr/bin/sudo` のオーナー権限に `rws` が表示されるはずです。
-
 ## 注意点
 
 - aspi はローカルのエージェントで、マシン上のファイルの読み書きやコマンド実行が可能です。

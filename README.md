@@ -176,26 +176,6 @@ found.
 Run `/doas` inside aspi to diagnose both tools (paths, setuid bit, `id`,
 configs, and non-interactive `doas -n true` / `sudo -n true`).
 
-### doas setup (when doas is installed)
-
-```sh
-tazpkg install doas
-echo 'permit persist :wheel' > /etc/doas.conf
-```
-
-Use `:users` instead of `:wheel` if your account is not in the wheel group.
-
-### sudo setup (when doas is not installed)
-
-```sh
-tazpkg install sudo
-visudo        # as root; add e.g.: %wheel ALL=(ALL) ALL
-```
-
-Replace `%wheel` with your user's group, or add a per-user line such as
-`user ALL=(ALL) ALL`. Check that sudo is setuid root: `ls -l /usr/bin/sudo`
-should show `rws` in the owner permissions.
-
 ## Safety notes
 
 - aspi is a local agent: it can read, write, and execute on your machine.
