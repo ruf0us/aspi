@@ -5,30 +5,20 @@
 ## クイックスタート
 
 ```sh
-# 1. サンプル設定ファイルを作成して編集
 python3 aspi.py --init
 vi ~/.config/aspi/config.json   # api_base, api_key, model を設定
-
-# 2. SliTaz 上で root コマンド用に doas（優先）または sudo を準備（root 権限で実行）
-tazpkg install doas
-echo 'permit persist :wheel' > /etc/doas.conf
-# または sudo を使う場合:
-# tazpkg install sudo
-# visudo                          # ユーザー/グループを許可 例: %wheel ALL=(ALL) ALL
-
-# 3. 起動
 python3 aspi.py
 ```
 
 ### セッション例
 
 ```
-build> read the file main.py and add a todo comment at the top
+build> main.py を読んで、ファイルの先頭にTodoコメントをつけてください。
   -> read_file(path='main.py')
   ok /home/shinji/main.py (24 lines)
   -> edit_file(path='main.py', old_string='...', new_string='...')
   ok edited /home/shinji/main.py (1 replacement)
-Done.
+完了しました。
 ```
 
 ## 機能

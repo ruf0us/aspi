@@ -11,18 +11,8 @@ build steps, no Rust or Node.js toolchains.
 ## Quick start
 
 ```sh
-# 1. Create a sample config and edit it
 python3 aspi.py --init
 vi ~/.config/aspi/config.json   # set api_base, api_key, model
-
-# 2. (On SliTaz, as root) Set up doas (preferred) or sudo for root commands
-tazpkg install doas
-echo 'permit persist :wheel' > /etc/doas.conf
-# or, if you prefer sudo:
-# tazpkg install sudo
-# visudo                        # allow your user/group, e.g. %wheel ALL=(ALL) ALL
-
-# 3. Run
 python3 aspi.py
 ```
 
